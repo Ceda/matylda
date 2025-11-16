@@ -53,3 +53,13 @@ NIKDY neodpovídej čistým textem, vždy jen platný JSON!"""
 
 # Wake word (pro budoucí implementaci)
 WAKE_WORD = "matyldo"
+
+# Hardware konfigurace
+HARDWARE_ENABLED = os.getenv("HARDWARE_ENABLED", "false").lower() == "true"
+SERIAL_PORT = os.getenv("SERIAL_PORT", "/dev/ttyACM0")  # Raspberry Pi
+SERIAL_BAUDRATE = int(os.getenv("SERIAL_BAUDRATE", "115200"))
+
+# API Server konfigurace
+API_ENABLED = os.getenv("API_ENABLED", "true").lower() == "true"
+API_HOST = os.getenv("API_HOST", "0.0.0.0")
+API_PORT = int(os.getenv("API_PORT", "8000"))

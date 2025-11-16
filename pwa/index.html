@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="manifest" href="/app/manifest.json">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🤖</text></svg>">
+    <title>Matylda Control</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: #fff;
+            min-height: 100vh;
+            padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+        }
+
+        .container {
+            max-width: 600px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+            padding-top: 20px;
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        .status-card {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border-radius: 16px;
+            padding: 20px;
+            margin-bottom: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .status-row {
+            display: flex;
+            justify-content: space-between;
+            margin: 10px 0;
+            font-size: 14px;
+        }
+
+        .status-indicator {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            margin-right: 8px;
+        }
+
+        .status-online { background: #10b981; }
+        .status-offline { background: #ef4444; }
+
+        .section {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border-radius: 16px;
+            padding: 20px;
+            margin-bottom: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .section h2 {
+            font-size: 1.3em;
+            margin-bottom: 15px;
+            font-weight: 600;
+        }
+
+        .button-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+            gap: 12px;
+        }
+
+        .btn {
+            background: rgba(255, 255, 255, 0.2);
+            border: none;
+            padding: 16px 20px;
+            border-radius: 12px;
+            color: white;
+            font-size: 16px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .btn:active {
+            transform: scale(0.95);
+            background: rgba(255, 255, 255, 0.3);
+        }
+
+        .btn-emergency {
+            background: rgba(239, 68, 68, 0.5);
+            border-color: rgba(239, 68, 68, 0.7);
+        }
+
+        .servo-control {
+            margin: 15px 0;
+        }
+
+        .servo-label {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+            font-size: 14px;
+        }
+
+        .servo-slider {
+            width: 100%;
+            height: 40px;
+            -webkit-appearance: none;
+            appearance: none;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 8px;
+            outline: none;
+        }
+
+        .servo-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 24px;
+            height: 24px;
+            background: white;
+            border-radius: 50%;
+            cursor: pointer;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+        }
+
+        .servo-slider::-moz-range-thumb {
+            width: 24px;
+            height: 24px;
+            background: white;
+            border-radius: 50%;
+            cursor: pointer;
+            border: none;
+        }
+
+        .voice-input-group {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+        }
+
+        .voice-input {
+            flex: 1;
+            padding: 14px;
+            border-radius: 12px;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            background: rgba(255, 255, 255, 0.1);
+            color: white;
+            font-size: 16px;
+        }
+
+        .voice-input::placeholder {
+            color: rgba(255, 255, 255, 0.5);
+        }
+
+        .chat-log {
+            max-height: 300px;
+            overflow-y: auto;
+            margin-top: 15px;
+            font-size: 14px;
+        }
+
+        .chat-message {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 10px 14px;
+            border-radius: 12px;
+            margin-bottom: 8px;
+        }
+
+        .chat-message.user {
+            background: rgba(99, 102, 241, 0.3);
+            text-align: right;
+        }
+
+        .chat-message.bot {
+            background: rgba(255, 255, 255, 0.15);
+        }
+
+        @media (max-width: 480px) {
+            .header h1 { font-size: 2em; }
+            .button-grid { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🤖 Matylda</h1>
+            <p>Ovládací panel</p>
+        </div>
+
+        <!-- Status -->
+        <div class="status-card">
+            <div class="status-row">
+                <span>
+                    <span class="status-indicator" id="status-indicator"></span>
+                    <span id="status-text">Připojování...</span>
+                </span>
+                <span id="latency">-- ms</span>
+            </div>
+            <div class="status-row">
+                <span>Hardware</span>
+                <span id="hw-status">--</span>
+            </div>
+        </div>
+
+        <!-- Rychlé příkazy -->
+        <div class="section">
+            <h2>⚡ Rychlé příkazy</h2>
+            <div class="button-grid">
+                <button class="btn" onclick="quickCommand('wave')">
+                    👋 Zamávej
+                </button>
+                <button class="btn" onclick="quickCommand('nod')">
+                    🙆 Přikývni
+                </button>
+                <button class="btn" onclick="quickCommand('shake')">
+                    🙅 Zakrouť hlavou
+                </button>
+                <button class="btn" onclick="quickCommand('dance')">
+                    💃 Zatanči
+                </button>
+                <button class="btn" onclick="quickCommand('blink')">
+                    👁️ Mrkni
+                </button>
+                <button class="btn" onclick="quickCommand('happy')">
+                    😊 Rados
+                </button>
+            </div>
+            <div style="margin-top: 15px;">
+                <button class="btn btn-emergency" onclick="emergencyStop()">
+                    🛑 NOUZOVÉ STOP
+                </button>
+            </div>
+        </div>
+
+        <!-- Hlasový příkaz -->
+        <div class="section">
+            <h2>💬 Hlasový příkaz</h2>
+            <div class="voice-input-group">
+                <input
+                    type="text"
+                    id="voiceInput"
+                    class="voice-input"
+                    placeholder="Napiš příkaz pro Matyldu..."
+                    onkeypress="if(event.key === 'Enter') sendVoiceCommand()"
+                >
+                <button class="btn" onclick="sendVoiceCommand()" style="flex: 0 0 auto;">
+                    📤
+                </button>
+            </div>
+            <div class="chat-log" id="chatLog"></div>
+        </div>
+
+        <!-- Manuální ovládání serv -->
+        <div class="section">
+            <h2>🎛️ Manuální ovládání</h2>
+            <div id="servos"></div>
+        </div>
+    </div>
+
+    <script src="/app/app.js"></script>
+</body>
+</html>
