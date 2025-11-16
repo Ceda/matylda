@@ -1,0 +1,36 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+*.egg-info/
+
+# Modely
+models/
+*.pth
+*.onnx
+*.bin
+
+# Konfigurace
+.env
+
+# Audio soubory
+*.wav
+*.mp3
+recordings/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Docker
+.docker/
+
+# Logs
+*.log
+logs/

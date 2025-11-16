@@ -1,0 +1,19 @@
+# Audio zpracování
+pyaudio==0.2.14
+sounddevice==0.4.6
+soundfile==0.12.1
+numpy==1.24.3
+
+# Speech-to-Text (STT)
+vosk==0.3.45
+
+# Text-to-Speech (TTS)
+piper-tts==1.2.0
+pyttsx3==2.90
+
+# LLM integrace
+openai==1.35.0
+
+# Utility
+python-dotenv==1.0.0
+colorama==0.4.6

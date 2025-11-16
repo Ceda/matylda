@@ -1,0 +1,21 @@
+version: '3.8'
+
+services:
+  matylda:
+    build: .
+    container_name: matylda-poc
+    environment:
+      - PULSE_SERVER=unix:/run/user/1000/pulse/native
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - TTS_ENGINE=piper  # piper nebo openai
+      - STT_ENGINE=vosk   # vosk nebo whisper
+      - LLM_ENGINE=openai # openai nebo offline (pro budoucnost)
+    volumes:
+      - .:/app
+      - /run/user/1000/pulse:/run/user/1000/pulse
+      - ~/.config/pulse:/home/pulseaudio/.config/pulse
+    devices:
+      - /dev/snd:/dev/snd  # Audio zařízení
+    stdin_open: true
+    tty: true
+    network_mode: host
