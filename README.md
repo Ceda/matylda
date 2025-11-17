@@ -7,7 +7,8 @@ POC (Proof of Concept) AI asistenta s kompletním audio pipeline:
 
 - **[QUICKSTART.md](docs/QUICKSTART.md)** - Rychlý start (doporučeno)
 - **[SKOLNI_INTELIGENCE.md](docs/SKOLNI_INTELIGENCE.md)** - Školní asistentka (matematika, čeština, atd.)
-- **[TTS_SETUP.md](docs/TTS_SETUP.md)** - Nastavení Text-to-Speech (OpenAI TTS)
+- **[TTS_SETUP.md](docs/TTS_SETUP.md)** - Nastavení Text-to-Speech (OpenAI TTS, Google TTS)
+- **[GOOGLE_TTS_SETUP.md](GOOGLE_TTS_SETUP.md)** - Rychlé nastavení Google TTS (4M znaků/měsíc zdarma!) 🎉
 - **[ARCHITEKTURA.md](docs/ARCHITEKTURA.md)** - Technická architektura
 - **[START_HERE.md](docs/START_HERE.md)** - Detailní průvodce
 - **[OFFLINE_PLAN.md](docs/OFFLINE_PLAN.md)** - Plán offline varianty
@@ -16,7 +17,7 @@ POC (Proof of Concept) AI asistenta s kompletním audio pipeline:
 
 - **STT (Speech-to-Text)**: Vosk - offline rozpoznávání češtiny
 - **LLM (AI Brain)**: OpenAI GPT-4o-mini - školní asistentka pro děti 6-11 let
-- **TTS (Text-to-Speech)**: OpenAI TTS (profesionální kvalita) nebo Piper (offline)
+- **TTS (Text-to-Speech)**: OpenAI TTS, Google Cloud TTS (4M znaků/měsíc zdarma!), Piper (offline)
 - **Docker**: Připraveno pro Raspberry Pi
 
 ## 📋 Požadavky
@@ -43,9 +44,13 @@ Vytvoř soubor `.env` v kořenové složce:
 # .env
 OPENAI_API_KEY=sk-tvuj-api-klic-zde
 
-# Volitelné nastavení
+# Volitelné nastavení TTS
+TTS_ENGINE=openai     # openai / google / piper / simple
+# Pro Google TTS (4M znaků/měsíc zdarma!):
+# GOOGLE_APPLICATION_CREDENTIALS=google-credentials.json
+
+# Další nastavení
 STT_ENGINE=vosk       # vosk (offline)
-TTS_ENGINE=piper      # piper (offline)
 LLM_ENGINE=openai     # openai (online) - offline přijde později
 ```
 
@@ -193,10 +198,23 @@ sudo apt-get install espeak
 
 ## 💰 Ceny & Náklady
 
-### OpenAI GPT-4o-mini
+### OpenAI GPT-4o-mini (LLM)
 - Input: $0.15 / 1M tokenů
 - Output: $0.60 / 1M tokenů
 - **Odhad**: ~$0.001-0.005 na konverzaci (velmi levné!)
+
+### TTS Enginy
+**OpenAI TTS:**
+- $15 / 1M znaků
+- Žádný free tier
+
+**Google Cloud TTS (DOPORUČENO pro úsporu):**
+- **FREE**: 4M znaků/měsíc zdarma! 🎉
+- Pak: $16 / 1M znaků (WaveNet)
+- **Ideální pro vývoj a testování**
+
+**Piper TTS:**
+- 100% zdarma, offline
 
 ### Offline alternativy (zdarma)
 - **LLM**: Llama 3, Mistral 7B, GPT4All

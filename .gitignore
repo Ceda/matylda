@@ -17,6 +17,10 @@ models/
 # Konfigurace
 .env
 
+# Google Cloud credentials
+google-credentials.json
+*-credentials.json
+
 # Audio soubory
 *.wav
 *.mp3

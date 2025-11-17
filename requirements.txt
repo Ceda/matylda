@@ -5,11 +5,12 @@ soundfile==0.12.1
 numpy==1.24.3
 
 # Speech-to-Text (STT)
-vosk==0.3.45
+vosk==0.3.44
 
 # Text-to-Speech (TTS)
 piper-tts==1.2.0
 pyttsx3==2.90
+google-cloud-texttospeech>=2.14.1
 
 # LLM integrace
 openai==1.35.0

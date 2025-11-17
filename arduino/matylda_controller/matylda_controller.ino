@@ -3,28 +3,64 @@
  *
  * Přijímá JSON příkazy přes UART a ovládá serva/motory
  *
- * Hardwarové zapojení:
- * - Servo 0 (Pravá ruka): Pin 9
- * - Servo 1 (Levá ruka): Pin 10
- * - Servo 2 (Hlava pan): Pin 11
- * - Servo 3 (Hlava tilt): Pin 6
- * - Servo 4 (Pravá noha): Pin 5
- * - Servo 5 (Levá noha): Pin 3
+ * Hardwarové zapojení - 20 servomotorů:
+ * HLAVA & KRK:
+ * - Servo 0: Krk pan (otáčení)
+ * - Servo 1: Krk tilt (naklápění)
+ *
+ * PRAVÁ RUKA (5 servos):
+ * - Servo 2: Pravé rameno (vertikální)
+ * - Servo 3: Pravé rameno (rotace)
+ * - Servo 4: Pravý loket
+ * - Servo 5: Pravé zápěstí (rotace)
+ * - Servo 6: Pravá ruka (sevření)
+ *
+ * LEVÁ RUKA (5 servos):
+ * - Servo 7: Levé rameno (vertikální)
+ * - Servo 8: Levé rameno (rotace)
+ * - Servo 9: Levý loket
+ * - Servo 10: Levé zápěstí (rotace)
+ * - Servo 11: Levá ruka (sevření)
+ *
+ * PRAVÁ NOHA (4 servos):
+ * - Servo 12: Pravý bok (vpřed/vzad)
+ * - Servo 13: Pravý bok (do stran)
+ * - Servo 14: Pravé koleno
+ * - Servo 15: Pravý kotník
+ *
+ * LEVÁ NOHA (4 servos):
+ * - Servo 16: Levý bok (vpřed/vzad)
+ * - Servo 17: Levý bok (do stran)
+ * - Servo 18: Levé koleno
+ * - Servo 19: Levý kotník
  */
 
 #include <ArduinoJson.h>
 #include <Servo.h>
 
 // Konfigurace
-#define NUM_SERVOS 6
+#define NUM_SERVOS 20
 #define BAUD_RATE 115200
 #define LED_PIN LED_BUILTIN
 
 // Serva
 Servo servos[NUM_SERVOS];
-int servoPins[NUM_SERVOS] = {9, 10, 11, 6, 5, 3};
-int servoPositions[NUM_SERVOS] = {90, 90, 90, 90, 90, 90};  // Aktuální pozice
-int servoHome[NUM_SERVOS] = {90, 90, 90, 90, 90, 90};        // Výchozí pozice
+// Piny podle schématu (upravit podle skutečného zapojení)
+int servoPins[NUM_SERVOS] = {
+  2, 3, 4, 5, 6, 7, 8, 9, 10, 11,    // Servos 0-9
+  12, 13, 22, 23, 24, 25, 26, 27, 28, 29  // Servos 10-19
+};
+
+// Výchozí pozice pro jednotlivé serva (90° = střed pro většinu)
+int servoHome[NUM_SERVOS] = {
+  90, 90,           // Krk
+  90, 90, 90, 90, 90,   // Pravá ruka
+  90, 90, 90, 90, 90,   // Levá ruka
+  90, 90, 90, 90,       // Pravá noha
+  90, 90, 90, 90        // Levá noha
+};
+
+int servoPositions[NUM_SERVOS];  // Aktuální pozice (naplní se při startu)
 
 // JSON buffer
 StaticJsonDocument<512> docIn;
@@ -45,6 +81,16 @@ void resetPosition();
 void emergencyStop();
 void getStatus();
 
+// Nové pokročilé funkce
+void walkForward(int steps);
+void walkBackward(int steps);
+void turnLeft(int angle);
+void turnRight(int angle);
+void sitDown();
+void standUp();
+void raiseArms();
+void lowerArms();
+
 // Pomocné
 int getDelayFromSpeed(const char* speed);
 void smoothMove(int servoId, int targetAngle, int duration);
@@ -55,14 +101,19 @@ void setup() {
 
     pinMode(LED_PIN, OUTPUT);
 
-    // Inicializuj serva
+    // Inicializuj serva postupně, aby nedošlo k přetížení napájení
     for (int i = 0; i < NUM_SERVOS; i++) {
         servos[i].attach(servoPins[i]);
         servos[i].write(servoHome[i]);
-        delay(100);
+        servoPositions[i] = servoHome[i];
+        delay(50);  // Kratší delay kvůli většímu počtu serv
     }
 
     // Signalizuj ready
+    digitalWrite(LED_PIN, HIGH);
+    delay(200);
+    digitalWrite(LED_PIN, LOW);
+    delay(200);
     digitalWrite(LED_PIN, HIGH);
     delay(200);
     digitalWrite(LED_PIN, LOW);
@@ -119,6 +170,42 @@ void processCommand() {
         dance(duration);
         sendResponse(cmd, "completed");
     }
+    else if (strcmp(cmd, "WALK_FORWARD") == 0) {
+        int steps = params["steps"] | 5;
+        walkForward(steps);
+        sendResponse(cmd, "completed");
+    }
+    else if (strcmp(cmd, "WALK_BACKWARD") == 0) {
+        int steps = params["steps"] | 5;
+        walkBackward(steps);
+        sendResponse(cmd, "completed");
+    }
+    else if (strcmp(cmd, "TURN_LEFT") == 0) {
+        int angle = params["angle"] | 90;
+        turnLeft(angle);
+        sendResponse(cmd, "completed");
+    }
+    else if (strcmp(cmd, "TURN_RIGHT") == 0) {
+        int angle = params["angle"] | 90;
+        turnRight(angle);
+        sendResponse(cmd, "completed");
+    }
+    else if (strcmp(cmd, "SIT_DOWN") == 0) {
+        sitDown();
+        sendResponse(cmd, "completed");
+    }
+    else if (strcmp(cmd, "STAND_UP") == 0) {
+        standUp();
+        sendResponse(cmd, "completed");
+    }
+    else if (strcmp(cmd, "RAISE_ARMS") == 0) {
+        raiseArms();
+        sendResponse(cmd, "completed");
+    }
+    else if (strcmp(cmd, "LOWER_ARMS") == 0) {
+        lowerArms();
+        sendResponse(cmd, "completed");
+    }
     else if (strcmp(cmd, "RESET_POSITION") == 0) {
         resetPosition();
         sendResponse(cmd, "completed");
@@ -152,15 +239,25 @@ void waveHand(int reps, const char* speed) {
     int delayTime = getDelayFromSpeed(speed);
 
     for (int i = 0; i < reps; i++) {
-        smoothMove(0, 150, delayTime/2);  // Ruka nahoru
+        // Pravá ruka (servo 2 = rameno, 4 = loket)
+        smoothMove(2, 45, delayTime/2);   // Rameno nahoru
+        smoothMove(4, 45, delayTime/3);   // Loket nahnutý
         delay(100);
-        smoothMove(0, 90, delayTime/2);   // Ruka dolů
+        smoothMove(4, 120, delayTime/3);  // Mávání loket
         delay(100);
+        smoothMove(4, 45, delayTime/3);
+        delay(100);
+
+        // Vrátit zpět
+        smoothMove(2, 90, delayTime/2);
+        smoothMove(4, 90, delayTime/3);
+        delay(200);
     }
 }
 
 void nodHead(int reps, const char* direction) {
-    int servoId = (strcmp(direction, "yes") == 0) ? 2 : 3;
+    // Servo 0 = krk pan, Servo 1 = krk tilt
+    int servoId = (strcmp(direction, "yes") == 0) ? 1 : 0;
     int up = (strcmp(direction, "yes") == 0) ? 110 : 110;
     int down = (strcmp(direction, "yes") == 0) ? 70 : 70;
 
@@ -190,10 +287,19 @@ void dance(int duration) {
     unsigned long startTime = millis();
 
     while (millis() - startTime < duration * 1000) {
-        // Náhodné pohyby
-        smoothMove(0, random(60, 120), 300);   // Pravá ruka
-        smoothMove(1, random(60, 120), 300);   // Levá ruka
-        smoothMove(2, random(70, 110), 200);   // Hlava
+        // Náhodné pohyby rukou
+        smoothMove(2, random(60, 120), 300);   // Pravé rameno
+        smoothMove(4, random(60, 120), 300);   // Pravý loket
+        smoothMove(7, random(60, 120), 300);   // Levé rameno
+        smoothMove(9, random(60, 120), 300);   // Levý loket
+
+        // Hlava
+        smoothMove(0, random(70, 110), 200);   // Krk pan
+        smoothMove(1, random(70, 110), 200);   // Krk tilt
+
+        // Lehký pohyb nohou pro stabilitu
+        smoothMove(12, random(85, 95), 400);
+        smoothMove(16, random(85, 95), 400);
 
         delay(400);
     }
@@ -277,4 +383,109 @@ void sendError(const char* message) {
 
     serializeJson(docOut, Serial);
     Serial.println();
+}
+
+// ============ Nové pokročilé funkce ============
+
+void walkForward(int steps) {
+    // Základní chůze vpřed
+    for (int i = 0; i < steps; i++) {
+        // Krok pravou nohou
+        smoothMove(12, 70, 300);  // Pravý bok vpřed
+        smoothMove(14, 100, 300); // Pravé koleno ohnutí
+        smoothMove(16, 110, 300); // Levý bok vzad pro vyváženíst
+        delay(200);
+        smoothMove(14, 90, 300);  // Pravé koleno zpět
+
+        // Krok levou nohou
+        smoothMove(16, 70, 300);  // Levý bok vpřed
+        smoothMove(18, 100, 300); // Levé koleno ohnutí
+        smoothMove(12, 110, 300); // Pravý bok vzad pro vyvážení
+        delay(200);
+        smoothMove(18, 90, 300);  // Levé koleno zpět
+    }
+    resetPosition();
+}
+
+void walkBackward(int steps) {
+    // Chůze vzad
+    for (int i = 0; i < steps; i++) {
+        // Krok pravou nohou vzad
+        smoothMove(12, 110, 300); // Pravý bok vzad
+        smoothMove(14, 100, 300); // Pravé koleno ohnutí
+        delay(200);
+        smoothMove(14, 90, 300);
+
+        // Krok levou nohou vzad
+        smoothMove(16, 110, 300); // Levý bok vzad
+        smoothMove(18, 100, 300); // Levé koleno ohnutí
+        delay(200);
+        smoothMove(18, 90, 300);
+    }
+    resetPosition();
+}
+
+void turnLeft(int angle) {
+    int steps = angle / 30;  // Přibližně 30° za krok
+
+    for (int i = 0; i < steps; i++) {
+        smoothMove(13, 110, 300); // Pravý bok do strany
+        smoothMove(17, 70, 300);  // Levý bok do strany
+        delay(300);
+        smoothMove(13, 90, 300);
+        smoothMove(17, 90, 300);
+        delay(200);
+    }
+}
+
+void turnRight(int angle) {
+    int steps = angle / 30;
+
+    for (int i = 0; i < steps; i++) {
+        smoothMove(13, 70, 300);  // Pravý bok do strany
+        smoothMove(17, 110, 300); // Levý bok do strany
+        delay(300);
+        smoothMove(13, 90, 300);
+        smoothMove(17, 90, 300);
+        delay(200);
+    }
+}
+
+void sitDown() {
+    // Pokrčit kolena a snížit se
+    smoothMove(14, 130, 500); // Pravé koleno
+    smoothMove(18, 130, 500); // Levé koleno
+    smoothMove(15, 70, 500);  // Pravý kotník
+    smoothMove(19, 70, 500);  // Levý kotník
+
+    // Ruce dolů
+    smoothMove(2, 120, 500);
+    smoothMove(7, 120, 500);
+}
+
+void standUp() {
+    // Narovnat kolena
+    smoothMove(14, 90, 500);
+    smoothMove(18, 90, 500);
+    smoothMove(15, 90, 500);
+    smoothMove(19, 90, 500);
+
+    // Základní pozice rukou
+    resetPosition();
+}
+
+void raiseArms() {
+    // Zvedni obě ruce nahoru
+    smoothMove(2, 45, 600);   // Pravé rameno
+    smoothMove(4, 45, 600);   // Pravý loket
+    smoothMove(7, 45, 600);   // Levé rameno
+    smoothMove(9, 45, 600);   // Levý loket
+}
+
+void lowerArms() {
+    // Ruce dolů
+    smoothMove(2, 120, 600);
+    smoothMove(4, 90, 600);
+    smoothMove(7, 120, 600);
+    smoothMove(9, 90, 600);
 }

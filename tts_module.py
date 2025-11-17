@@ -10,6 +10,7 @@ import pyaudio
 from pathlib import Path
 from colorama import Fore, Style
 from openai import OpenAI
+from google.cloud import texttospeech
 from config import TTS_ENGINE, OPENAI_API_KEY
 
 
@@ -67,6 +68,105 @@ class OpenAITTS:
         """Přehraje audio soubor"""
         try:
             # Na Macu použij afplay (nejjednodušší)
+            if os.uname().sysname == 'Darwin':
+                subprocess.run(['afplay', audio_path], check=True)
+            else:
+                # Linux - mpg123 nebo ffplay
+                try:
+                    subprocess.run(['mpg123', '-q', audio_path], check=True)
+                except FileNotFoundError:
+                    subprocess.run(['ffplay', '-nodisp', '-autoexit', audio_path], check=True)
+        except Exception as e:
+            print(f"{Fore.RED}✗ Chyba přehrávání audio: {e}{Style.RESET_ALL}")
+
+    def __del__(self):
+        """Cleanup PyAudio"""
+        if hasattr(self, 'audio'):
+            self.audio.terminate()
+
+
+class GoogleTTS:
+    """Google Cloud TTS - online syntéza řeči (vysoká kvalita, české hlasy)"""
+
+    def __init__(self, credentials_path=None):
+        """
+        Inicializace Google Cloud TTS
+
+        Args:
+            credentials_path: Cesta k JSON souboru s Google Cloud credentials
+                            (nebo nastav GOOGLE_APPLICATION_CREDENTIALS env variable)
+        """
+        # Nastavení credentials pokud jsou zadané
+        if credentials_path:
+            os.environ['GOOGLE_APPLICATION_CREDENTIALS'] = credentials_path
+
+        # Inicializace klienta
+        try:
+            self.client = texttospeech.TextToSpeechClient()
+
+            # Inicializace PyAudio pro přehrávání
+            self.audio = pyaudio.PyAudio()
+
+            # Nastavení českého hlasu
+            self.voice = texttospeech.VoiceSelectionParams(
+                language_code="cs-CZ",
+                name="cs-CZ-Standard-A",  # Ženský hlas (další: cs-CZ-Standard-A)
+                ssml_gender=texttospeech.SsmlVoiceGender.FEMALE
+            )
+
+            # Konfigurace audio výstupu
+            self.audio_config = texttospeech.AudioConfig(
+                audio_encoding=texttospeech.AudioEncoding.MP3,
+                speaking_rate=1.0,  # Rychlost (0.25 - 4.0)
+                pitch=0.0           # Výška hlasu (-20.0 až 20.0)
+            )
+
+            print(f"{Fore.GREEN}✓ Google Cloud TTS připraveno (hlas: cs-CZ-Wavenet-A){Style.RESET_ALL}")
+
+        except Exception as e:
+            raise ValueError(f"Chyba inicializace Google TTS: {e}")
+
+    def speak(self, text):
+        """
+        Převede text na řeč pomocí Google Cloud TTS a přehraje
+
+        Args:
+            text: Text k přečtení
+        """
+        if not text:
+            return
+
+        print(f"{Fore.MAGENTA}🔊 Matylda říká: {text}{Style.RESET_ALL}")
+
+        try:
+            # Vytvoření požadavku
+            synthesis_input = texttospeech.SynthesisInput(text=text)
+
+            # Generování řeči
+            response = self.client.synthesize_speech(
+                input=synthesis_input,
+                voice=self.voice,
+                audio_config=self.audio_config
+            )
+
+            # Uložení do dočasného souboru
+            with tempfile.NamedTemporaryFile(suffix=".mp3", delete=False) as temp_file:
+                temp_path = temp_file.name
+                temp_file.write(response.audio_content)
+
+            # Přehrání pomocí systémového přehrávače
+            self._play_audio(temp_path)
+
+            # Smazání dočasného souboru
+            os.unlink(temp_path)
+
+        except Exception as e:
+            print(f"{Fore.RED}✗ Chyba Google TTS: {e}{Style.RESET_ALL}")
+
+    def _play_audio(self, audio_path):
+        """Přehraje audio soubor"""
+        try:
+            # Na Macu použij afplay
             if os.uname().sysname == 'Darwin':
                 subprocess.run(['afplay', audio_path], check=True)
             else:
@@ -176,6 +276,15 @@ def get_tts_engine():
             print(f"{Fore.RED}✗ OpenAI TTS selhalo: {e}{Style.RESET_ALL}")
             print(f"{Fore.YELLOW}⚠ Použiji záložní TTS{Style.RESET_ALL}")
             return SimpleTTS()
+    elif TTS_ENGINE == "google":
+        try:
+            # Zkus načíst cestu k credentials z env variable
+            credentials_path = os.getenv("GOOGLE_APPLICATION_CREDENTIALS")
+            return GoogleTTS(credentials_path=credentials_path)
+        except Exception as e:
+            print(f"{Fore.RED}✗ Google TTS selhalo: {e}{Style.RESET_ALL}")
+            print(f"{Fore.YELLOW}⚠ Použiji záložní TTS{Style.RESET_ALL}")
+            return SimpleTTS()
     elif TTS_ENGINE == "piper":
         try:
             return PiperTTS()
@@ -188,6 +297,9 @@ def get_tts_engine():
             return OpenAITTS()
         except:
             try:
-                return PiperTTS()
+                return GoogleTTS()
             except:
-                return SimpleTTS()
+                try:
+                    return PiperTTS()
+                except:
+                    return SimpleTTS()
