@@ -1,6 +1,6 @@
 # 🔊 Text-to-Speech (TTS) - Nastavení
 
-Matylda podporuje 3 TTS enginy: **OpenAI TTS** (doporučeno), **Piper** (offline), **SimpleTTS** (záložní).
+Matylda podporuje 4 TTS enginy: **OpenAI TTS** (doporučeno), **Google Cloud TTS**, **Piper** (offline), **SimpleTTS** (záložní).
 
 ## ✨ OpenAI TTS (DOPORUČENO)
 
@@ -60,6 +60,76 @@ speed=1.0           # Rychlost řeči (0.25 - 4.0)
 
 ---
 
+## 🌐 Google Cloud TTS
+
+Profesionální TTS od Googlu, vynikající české hlasy!
+
+### Výhody
+- 🎯 Vysoká kvalita hlasu
+- 🇨🇿 Výborná podpora češtiny (WaveNet a Neural2 hlasy)
+- 🎭 Více českých hlasů na výběr
+- 💰 Free tier: 4M znaků/měsíc zdarma
+
+### Nevýhody
+- 🔧 Složitější nastavení (Google Cloud projekt)
+- 🌐 Vyžaduje internet
+
+### Nastavení
+
+1. **Vytvoř Google Cloud projekt:**
+   - Jdi na [Google Cloud Console](https://console.cloud.google.com/)
+   - Vytvoř nový projekt
+   - Povol Cloud Text-to-Speech API
+
+2. **Vytvoř Service Account a stáhni credentials:**
+   - IAM & Admin → Service Accounts
+   - Create Service Account
+   - Přidej roli: "Cloud Text-to-Speech User"
+   - Create Key → JSON → stáhni soubor
+
+3. **Nastav v `.env` souboru:**
+```bash
+TTS_ENGINE=google
+GOOGLE_APPLICATION_CREDENTIALS=/cesta/k/tvému/credentials.json
+```
+
+4. **Nainstaluj knihovnu:**
+```bash
+pip install google-cloud-texttospeech
+```
+
+### Dostupné české hlasy
+
+V `tts_module.py` můžeš změnit hlas v `GoogleTTS.__init__()`:
+
+```python
+# WaveNet hlasy (vyšší kvalita)
+name="cs-CZ-Wavenet-A"  # Ženský (doporučeno)
+
+# Standard hlasy (levnější)
+name="cs-CZ-Standard-A"  # Ženský
+```
+
+### Další nastavení
+
+```python
+speaking_rate=1.0,  # Rychlost řeči (0.25 - 4.0)
+pitch=0.0           # Výška hlasu (-20.0 až 20.0)
+```
+
+### Cena
+
+- **Standard hlasy**: $4 / 1M znaků (po free tieru)
+- **WaveNet hlasy**: $16 / 1M znaků (po free tieru)
+- **Free tier**: 4M znaků/měsíc zdarma
+
+**Příklad:**
+- 100 odpovědí po ~50 znacích = 5,000 znaků
+- V rámci free tieru: **zdarma** 🎉
+- Mimo free tier (WaveNet): ~$0.08 (asi 2 Kč)
+
+---
+
 ## 🔧 Piper TTS (Offline)
 
 Offline varianta, nižší kvalita ale zdarma.
@@ -112,8 +182,9 @@ espeak -v cs "Ahoj, jsem Matylda"
 
 | Scénář | Engine | Důvod |
 |--------|--------|-------|
-| **Produkce / Demo** | OpenAI TTS | Nejlepší kvalita |
-| **Vývoj / Testování** | OpenAI TTS | Rychlé prototypování |
+| **Produkce / Demo** | OpenAI TTS nebo Google TTS | Nejlepší kvalita |
+| **Vývoj / Testování** | Google TTS | Free tier 4M znaků/měsíc |
+| **Nízký rozpočet** | Google TTS | Free tier pokryje většinu použití |
 | **Offline použití** | Piper | Funguje bez netu |
 | **Záložní** | SimpleTTS | Když nic jiného nefunguje |
 
@@ -121,7 +192,7 @@ espeak -v cs "Ahoj, jsem Matylda"
 
 ## 🧪 Testování TTS
 
-Test různých hlasů:
+### Test OpenAI hlasů
 
 ```python
 from tts_module import OpenAITTS
@@ -144,6 +215,36 @@ for hlas in hlasy:
     response.stream_to_file(f"test_{hlas}.mp3")
 ```
 
+### Test Google hlasů
+
+```python
+from tts_module import GoogleTTS
+from google.cloud import texttospeech
+
+tts = GoogleTTS()
+
+# Test českých hlasů
+hlasy = [
+    "cs-CZ-Wavenet-A",   # Ženský, vysoká kvalita
+    "cs-CZ-Standard-A"   # Ženský, levnější
+]
+
+text = "Ahoj, jsem Matylda. Ráda vám pomohu s učením!"
+
+for hlas in hlasy:
+    print(f"Testuji hlas: {hlas}")
+
+    # Změň hlas
+    tts.voice = texttospeech.VoiceSelectionParams(
+        language_code="cs-CZ",
+        name=hlas,
+        ssml_gender=texttospeech.SsmlVoiceGender.FEMALE
+    )
+
+    # Přečti text
+    tts.speak(text)
+```
+
 Pak si poslechni všechny soubory a vyber nejlepší.
 
 ---
@@ -153,18 +254,22 @@ Pak si poslechni všechny soubory a vyber nejlepší.
 ### Možnost 1: Přes `.env`
 ```bash
 # .env soubor
-TTS_ENGINE=openai  # nebo "piper" nebo "simple"
+TTS_ENGINE=openai   # nebo "google" nebo "piper" nebo "simple"
+
+# Pro Google TTS je potřeba také:
+GOOGLE_APPLICATION_CREDENTIALS=/cesta/k/credentials.json
 ```
 
 ### Možnost 2: Přes environment variable
 ```bash
-export TTS_ENGINE=openai
+export TTS_ENGINE=google
+export GOOGLE_APPLICATION_CREDENTIALS=/cesta/k/credentials.json
 python main.py
 ```
 
 ### Možnost 3: Programově v `config.py`
 ```python
-TTS_ENGINE = "openai"  # hardcoded
+TTS_ENGINE = "google"  # nebo "openai", "piper", "simple"
 ```
 
 ---
@@ -175,6 +280,14 @@ TTS_ENGINE = "openai"  # hardcoded
 - ✅ Zkontroluj `OPENAI_API_KEY` v `.env`
 - ✅ Ověř že máš kredit na OpenAI účtu
 - ✅ Zkontroluj internetové připojení
+
+### "Google TTS selhalo"
+- ✅ Zkontroluj že máš nastavený `GOOGLE_APPLICATION_CREDENTIALS`
+- ✅ Ověř že credentials.json je platný a existuje
+- ✅ Zkontroluj že máš povolené Cloud Text-to-Speech API v projektu
+- ✅ Ověř že service account má roli "Cloud Text-to-Speech User"
+- ✅ Zkontroluj internetové připojení
+- ✅ Ověř že nejsi mimo free tier (4M znaků/měsíc)
 
 ### "Chyba přehrávání audio"
 - **Mac:** Nainstaluj XCode Command Line Tools
@@ -203,6 +316,7 @@ TTS_ENGINE = "openai"  # hardcoded
 
 ---
 
-**Aktualizováno:** 2025-11-16
+**Aktualizováno:** 2025-11-17
+**Podporované TTS enginy:** OpenAI TTS, Google Cloud TTS, Piper, SimpleTTS
 **Výchozí TTS:** OpenAI TTS (nova)
 **Status:** ✅ Funkční
